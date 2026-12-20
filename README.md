@@ -15,6 +15,7 @@ Time is always simulated: `new Date()` and `Date.now()` are frozen at a moment i
 | 1996 | Ariane 5 flight 501 | float to 16-bit integer overflow |
 | 1999 | Mars Climate Orbiter | pound-force vs newton units |
 | 1999 | Y2K | two-digit years, windowing |
+| 2008 | Debian OpenSSL weak keys | randomness line commented out |
 | 2008 | Zune day 366 | endless loop on New Year's Eve |
 | 2014 | goto fail | duplicated line skips signature check |
 | 2014 | Heartbleed (simulated) | trusting a client-supplied length |

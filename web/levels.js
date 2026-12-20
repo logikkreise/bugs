@@ -628,6 +628,122 @@ function isExpired(expiryYY, currentYY) {
     },
 
     {
+      id: 'debian-openssl-2008',
+      year: 2008,
+      title: 'Only 32,768 keys',
+      place: 'Debian and Ubuntu',
+      mockNow: '2008-05-13T12:00:00Z',
+      file: 'keygen.js',
+      exports: ['EntropyPool', 'generateKey'],
+      history: [
+        'In 2006 a Debian maintainer ran a memory-checking tool on OpenSSL. It warned that some code read memory that had never been set. To silence the warning, two lines were commented out.',
+        'One of them was the line that mixed real randomness into OpenSSL\'s random number generator. The change had even been discussed on an OpenSSL mailing list, but nobody spotted what it meant.',
+        'From then on the only thing that changed between key generations was the process ID, a number from 1 to 32,768. Every SSH key and certificate made on Debian or Ubuntu for almost two years was one of a few thousand possible keys per type and size.',
+        'It was found and announced on 13 May 2008. Attackers could simply generate all possible keys and try them. Millions of keys had to be replaced.',
+        'Here the random generator is a tiny toy, but the bug is the same.',
+      ],
+      task: 'Make generateKey use the system noise again, so that knowing the process ID is not enough to recreate a key.',
+      hints: [
+        'Read generateKey line by line. Which inputs actually reach the pool?',
+        'A comment is not code. One of the comments used to be the most important line in the function.',
+        'Remove the // in front of pool.mix(noise); so the noise is mixed in again.',
+      ],
+      lesson:
+        'Do not "fix" a warning in security code without understanding why the code is there, and get the change reviewed by people who know that code. Randomness bugs are invisible: the keys still look random, so test the input to the generator, not just the output.',
+      beginner: [
+        {
+          line: '// pool.mix(noise);',
+          choices: [
+            {
+              code: 'pool.mix(pid);',
+              correct: false,
+              why: 'Mixing the process ID twice adds nothing new. There are still only 32,768 possible keys, and an attacker can try them all.',
+            },
+            {
+              code: 'pool.mix(noise);',
+              correct: true,
+              why: 'The system noise is mixed in again, so the key depends on something an attacker cannot guess, not just on the process ID.',
+            },
+            {
+              code: 'pool.mix(0);',
+              correct: false,
+              why: 'Mixing in a constant is the same for everyone, so it adds no randomness at all.',
+            },
+          ],
+        },
+      ],
+      starter: `// A tiny entropy pool. (Real ones are far more complex,
+// but the idea is the same: mix inputs, then draw numbers.)
+class EntropyPool {
+  constructor() {
+    this.state = 2166136261;
+  }
+
+  mix(values) {
+    for (const v of [].concat(values)) {
+      this.state = Math.imul(this.state ^ (v >>> 0), 16777619) >>> 0;
+    }
+  }
+
+  next() {
+    this.state = Math.imul(this.state ^ 0x9e3779b9, 16777619) >>> 0;
+    return this.state;
+  }
+}
+
+// pid: the process ID (1 to 32768).
+// noise: unpredictable numbers from the system (timings, hardware events).
+function generateKey(pid, noise) {
+  const pool = new EntropyPool();
+  pool.mix(pid);
+  // A memory checker warned about the next line, so it was commented out:
+  // pool.mix(noise);
+  let key = '';
+  for (let i = 0; i < 4; i++) {
+    key += pool.next().toString(16).padStart(8, '0');
+  }
+  return key;
+}
+`,
+      tests: [
+        {
+          name: 'a key is 32 hex characters',
+          fn: function (lib, assert) {
+            const key = lib.generateKey(1234, [83, 12, 200, 7]);
+            assert.ok(/^[0-9a-f]{32}$/.test(key), 'got ' + key);
+          },
+        },
+        {
+          name: 'different process IDs give different keys',
+          fn: function (lib, assert) {
+            const noise = [83, 12, 200, 7];
+            assert.ok(lib.generateKey(100, noise) !== lib.generateKey(101, noise), 'PID 100 and 101 gave the same key');
+          },
+        },
+        {
+          name: 'two servers with the same process ID get different keys',
+          fn: function (lib, assert) {
+            const a = lib.generateKey(4242, [83, 12, 200, 7, 31337]);
+            const b = lib.generateKey(4242, [19, 255, 3, 140, 2718]);
+            assert.ok(a !== b, 'both servers got key ' + a);
+          },
+        },
+        {
+          name: 'an attacker trying all 32,768 process IDs does not find the key',
+          fn: function (lib, assert) {
+            const secretNoise = [83, 12, 200, 7, 31337, 4096, 777];
+            const target = lib.generateKey(4242, secretNoise);
+            for (let pid = 1; pid <= 32768; pid++) {
+              if (lib.generateKey(pid, [0]) === target) {
+                assert.ok(false, 'attacker found the key by trying PID ' + pid);
+              }
+            }
+          },
+        },
+      ],
+    },
+
+    {
       id: 'zune-2008',
       year: 2008,
       title: 'Day 366',
