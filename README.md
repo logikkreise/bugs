@@ -10,13 +10,22 @@ Time is always simulated: `new Date()` and `Date.now()` are frozen at a moment i
 |------|-----|-----------------------|
 | 1982 | Vancouver Stock Exchange index | truncation instead of rounding |
 | 1983 | Lotus 1-2-3 leap year | 1900 is not a leap year |
+| 1987 | Therac-25 | a one-byte flag used as a counter |
 | 1991 | Patriot missile clock drift | 0.1 in binary, 24 bits |
 | 1996 | Ariane 5 flight 501 | float to 16-bit integer overflow |
 | 1999 | Mars Climate Orbiter | pound-force vs newton units |
 | 1999 | Y2K | two-digit years, windowing |
 | 2008 | Zune day 366 | endless loop on New Year's Eve |
+| 2014 | goto fail | duplicated line skips signature check |
+| 2014 | Heartbleed (simulated) | trusting a client-supplied length |
+| 2014 | Gangnam Style view counter | 32-bit counter limit |
 | 2015 | Boeing 787 248-day counter | 32-bit counter wraparound |
+| 2017 | Leap second at Cloudflare | negative duration from a wall clock |
+| 2019 | GPS week rollover | 10-bit week number |
+| 2026 | Float money | 0.1 + 0.2 and splitting bills |
 | 2038 | The Epochalypse (finale) | 32-bit Unix time |
+
+Every level has three step-by-step hints, a "what engineers learned" note shown after the fix, and the page has a "How to play" panel with a JavaScript cheat sheet.
 
 ## What is in this folder
 

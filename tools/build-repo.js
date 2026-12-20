@@ -96,10 +96,14 @@ npm test -- ${level.year}
 
 Edit \`${level.file}\` until all tests pass. Do not edit \`tests.js\`.
 
-<details>
-<summary>Hint</summary>
+${level.hints
+  .map((h, n) => `<details>\n<summary>Hint ${n + 1}</summary>\n\n${h}\n\n</details>`)
+  .join('\n\n')}
 
-${level.hint}
+<details>
+<summary>After you fixed it: what engineers learned</summary>
+
+${level.lesson}
 
 </details>
 `;

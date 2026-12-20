@@ -54,6 +54,8 @@
       li.append(b);
       ol.append(li);
     });
+    const cur = ol.querySelector('[aria-current="true"]');
+    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const solvedCount = LEVELS.filter(function (l) { return state.solved[l.id]; }).length;
     $('progress').textContent = solvedCount + ' of ' + LEVELS.length + ' years fixed';
   }
@@ -79,8 +81,9 @@
       hist.append(p);
     });
     $('level-task').textContent = level.task;
-    $('level-hint').textContent = level.hint;
-    document.querySelector('.task details').open = false;
+    hintsShown = 0;
+    renderHints(level);
+    showLesson(level);
     $('level-file').textContent = level.file;
     $('level-clock').textContent = 'Simulated time: ' + level.mockNow.replace('T', ' ').replace('Z', ' UTC');
     $('code').value = state.code[id] != null ? state.code[id] : level.starter;
@@ -88,6 +91,33 @@
     $('compile-error').hidden = true;
     $('next').hidden = !state.solved[id];
     renderTimeline();
+  }
+
+  // ---------- hints and lessons ----------
+  let hintsShown = 0;
+
+  function renderHints(level) {
+    const ol = $('level-hints');
+    ol.textContent = '';
+    level.hints.slice(0, hintsShown).forEach(function (h) {
+      const li = document.createElement('li');
+      li.textContent = h;
+      ol.append(li);
+    });
+    const btn = $('hint-btn');
+    btn.hidden = hintsShown >= level.hints.length;
+    btn.textContent = hintsShown === 0 ? 'Get a hint' : 'Another hint (' + (hintsShown + 1) + ' of ' + level.hints.length + ')';
+  }
+
+  function showLesson(level) {
+    $('lesson-text').textContent = level.lesson;
+    $('lesson').hidden = !state.solved[level.id];
+  }
+
+  function setHelp(open) {
+    $('howto').hidden = !open;
+    $('help-toggle').setAttribute('aria-expanded', String(open));
+    $('help-toggle').textContent = open ? 'Close help' : 'How to play';
   }
 
   function showPendingTests(level) {
@@ -196,6 +226,7 @@
     state.solved[level.id] = true;
     saveState();
     renderTimeline();
+    showLesson(level);
     $('next').hidden = false;
     $('next').textContent = level.finale ? 'Finish →' : 'Next year →';
     if (first) $('next').focus();
@@ -229,6 +260,13 @@
   });
 
   $('run').addEventListener('click', runTests);
+  $('hint-btn').addEventListener('click', function () {
+    hintsShown += 1;
+    renderHints(current());
+  });
+  $('help-toggle').addEventListener('click', function () {
+    setHelp($('howto').hidden);
+  });
   $('reset').addEventListener('click', function () {
     const level = current();
     $('code').value = level.starter;
@@ -250,6 +288,8 @@
   });
 
   // ---------- start ----------
+  // First visit: open the help.
+  if (!Object.keys(state.solved).length && !Object.keys(state.code).length) setHelp(true);
   const startIndex = indexOf(state.current);
   openLevel(startIndex >= 0 && isUnlocked(startIndex) ? state.current : LEVELS[0].id);
 })();

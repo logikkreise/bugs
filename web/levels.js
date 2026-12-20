@@ -26,7 +26,12 @@
         'By November 1983 the index stood at about 524.811, although the market had gone up. Recalculated correctly, it was 1098.892.',
       ],
       task: 'Make updateIndex keep three decimals by rounding to the nearest value, so that thousands of tiny moves up and down cancel out.',
-      hint: 'Math.trunc always moves towards zero. Which Math function picks the nearest whole number instead?',
+      hints: [
+        'Truncating always moves in the same direction. What does that do over thousands of trades?',
+        'Math.trunc always moves towards zero. Which Math function picks the nearest whole number instead?',
+        'Replace Math.trunc with Math.round.',
+      ],
+      lesson: 'Small rounding errors add up when they always point the same way. Round to nearest (or keep full precision and round only for display), and test long runs, not just one step.',
       starter: `// Recalculate the index after a trade.
 // The exchange stores the index with exactly 3 decimals.
 function updateIndex(index, change) {
@@ -75,7 +80,12 @@ function updateIndex(index, change) {
         'The Gregorian rule: a year is a leap year if it divides by 4, except years that divide by 100, unless they also divide by 400.',
       ],
       task: 'Fix isLeapYear so it follows the full Gregorian rule. 1900 and 2100 are not leap years, 2000 is.',
-      hint: 'You need three checks: % 4, % 100 and % 400.',
+      hints: [
+        'Check the rule against 1900: divisible by 4? By 100? By 400?',
+        'You need three checks: % 4, % 100 and % 400.',
+        'return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;',
+      ],
+      lesson: 'Use your language\'s date library instead of writing calendar rules yourself. And a bug can live forever once other software depends on it: Excel keeps this one on purpose.',
       starter: `// Is this a leap year in the Gregorian calendar?
 function isLeapYear(year) {
   return year % 4 === 0;
@@ -117,6 +127,80 @@ function daysInFebruary(year) {
     },
 
     {
+      id: 'therac-1987',
+      year: 1987,
+      title: 'The 256th time',
+      place: 'Therac-25 radiation therapy machine',
+      mockNow: '1987-01-17T10:00:00Z',
+      file: 'setup-check.js',
+      exports: ['SetupTest'],
+      history: [
+        'This level is about real patients who were badly hurt. Please read it with that in mind.',
+        'The Therac-25 treated cancer with radiation. Between 1985 and 1987 it gave at least six patients massive overdoses, and several of them died. Earlier models had hardware safety locks; the Therac-25 relied on software alone.',
+        'One of the bugs (Yakima, Washington, January 1987): a one-byte flag meant "the beam position must be checked". Instead of setting it to a non-zero value, the code added 1 to it on every pass of the setup loop.',
+        'A byte can only count to 255. On every 256th pass it rolled over to 0, the check was skipped, and if the operator pressed "set" at exactly that moment, the beam could fire with the machine in the wrong position.',
+      ],
+      task: 'Make needsPositionCheck() stay true however many times the setup loop runs, until the check has actually been done.',
+      hints: [
+        'Run the tests and look at which pass fails. Why that number?',
+        'A Uint8Array holds values 0 to 255. What is 255 + 1 in a byte?',
+        'A flag should be set, not counted. Replace the += 1 with an assignment.',
+      ],
+      lesson: 'Use a flag as a flag (true/false), not as a counter. And keep hardware interlocks: safety should never depend on one piece of software. The Therac-25 accidents are now a standard case study in software safety.',
+      starter: `// One byte of memory: non-zero means
+// "the beam position must be checked before treatment".
+class SetupTest {
+  constructor() {
+    this.flags = new Uint8Array(1);
+  }
+
+  // Called on every pass of the setup loop.
+  setupPass() {
+    this.flags[0] += 1;
+  }
+
+  // Called when the position has really been checked.
+  positionChecked() {
+    this.flags[0] = 0;
+  }
+
+  needsPositionCheck() {
+    return this.flags[0] !== 0;
+  }
+}
+`,
+      tests: [
+        {
+          name: 'after one setup pass a check is needed',
+          fn: function (lib, assert) {
+            const t = new lib.SetupTest();
+            t.setupPass();
+            assert.equal(t.needsPositionCheck(), true);
+          },
+        },
+        {
+          name: 'after the check, nothing is pending',
+          fn: function (lib, assert) {
+            const t = new lib.SetupTest();
+            t.setupPass();
+            t.positionChecked();
+            assert.equal(t.needsPositionCheck(), false);
+          },
+        },
+        {
+          name: 'the check is still needed after 256 passes',
+          fn: function (lib, assert) {
+            const t = new lib.SetupTest();
+            for (let i = 1; i <= 1000; i++) {
+              t.setupPass();
+              assert.ok(t.needsPositionCheck(), 'check skipped on pass ' + i);
+            }
+          },
+        },
+      ],
+    },
+
+    {
       id: 'patriot-1991',
       year: 1991,
       title: 'A third of a second',
@@ -131,7 +215,12 @@ function daysInFebruary(year) {
         'Engineers already knew about the drift and had advised rebooting the system regularly. Corrected software arrived in Dhahran the day after the attack.',
       ],
       task: 'Make uptimeSeconds exact, so that 100 hours of ticks are still exactly 360,000 seconds.',
-      hint: 'You do not need the 24-bit constant at all. Dividing by 10 at the end is exact for these numbers.',
+      hints: [
+        'Compare TENTH_24BIT with 0.1. How big is the difference after 3.6 million ticks?',
+        'You do not need the 24-bit constant at all. Dividing by 10 at the end is exact for these numbers.',
+        'return ticks / 10;',
+      ],
+      lesson: 'Some decimal fractions cannot be stored exactly in binary, and the error grows with time. Keep counts as integers and convert as late as possible. And when a fix is known, ship it fast.',
       starter: `// The clock counts "ticks" of 0.1 seconds.
 // The hardware stores 1/10 as a chopped 24-bit binary fraction:
 // 0.00011001100110011001100 (binary)
@@ -182,7 +271,12 @@ function uptimeSeconds(ticks) {
         'The engineers had protected some conversions against overflow, but not this one. The inquiry report noted that this calculation was not even needed after liftoff.',
       ],
       task: 'Make toInt16 safe: values that do not fit must be clamped to the nearest 16-bit limit (-32,768 or 32,767) instead of wrapping around to nonsense.',
-      hint: 'Int16Array silently wraps big numbers. Use Math.min and Math.max to keep the rounded value between -32768 and 32767 before you store it.',
+      hints: [
+        'Think about toInt16(40000): what does an Int16Array do with a number that does not fit?',
+        'Int16Array silently wraps big numbers. Use Math.min and Math.max to keep the rounded value between -32768 and 32767 before you store it.',
+        'const clamped = Math.max(-32768, Math.min(32767, Math.round(value)));',
+      ],
+      lesson: 'Reused code carries the assumptions of its old home. Check value ranges when the environment changes, protect every narrowing conversion, and do not run code you no longer need.',
       starter: `// The inertial reference system sends the horizontal bias (BH)
 // to the flight computer as a 16-bit signed integer.
 // This code worked perfectly on Ariane 4.
@@ -242,7 +336,12 @@ function encodeHorizontalBias(bh) {
         'The interface document said newton-seconds. Nobody checked that both sides actually used them.',
       ],
       task: 'The builder\'s burnImpulse must keep returning pound-force seconds (that is its interface). Fix totalImpulseNewtonSeconds so it converts each burn to newton-seconds at the boundary.',
-      hint: 'Multiply each burn by LBF_TO_N inside totalImpulseNewtonSeconds, not inside burnImpulse.',
+      hints: [
+        'Which function works in which unit? Follow one burn from start to total.',
+        'Multiply each burn by LBF_TO_N inside totalImpulseNewtonSeconds, not inside burnImpulse.',
+        'total += burnImpulse(burn.thrustLbf, burn.seconds) * LBF_TO_N;',
+      ],
+      lesson: 'Put units in names (impulseNs, thrustLbf) or use types that carry the unit, and convert at the boundary between systems. Test interfaces end to end with real data from both sides.',
       starter: `// 1 pound-force = 4.4482216152605 newtons
 const LBF_TO_N = 4.4482216152605;
 
@@ -307,7 +406,12 @@ function totalImpulseNewtonSeconds(burns) {
         'Many systems were fixed with "windowing": two-digit years below a pivot are read as 20xx, the rest as 19xx. That was a quick fix. The real fix is storing four digits.',
       ],
       task: 'Fix expandYear with a window: "00" to "49" mean 2000 to 2049, "50" to "99" mean 1950 to 1999. age and isExpired then work across the year 2000.',
-      hint: 'Turn yy into a number first. If it is below 50, add 2000, otherwise add 1900.',
+      hints: [
+        'Which two-digit years should mean 20xx?',
+        'Turn yy into a number first. If it is below 50, add 2000, otherwise add 1900.',
+        'const n = Number(yy); return n < 50 ? 2000 + n : 1900 + n;',
+      ],
+      lesson: 'Store years with four digits. Windowing only moves the problem: with a pivot of 50, "50" breaks in 2050. Some systems patched in 1999 with a pivot of 20 broke again in 2020.',
       starter: `// Old records store years with two digits, like "85" or "03".
 function expandYear(yy) {
   return 1900 + Number(yy);
@@ -370,7 +474,12 @@ function isExpired(expiryYY, currentYY) {
         'Microsoft\'s official advice: let the battery run flat, wait until after noon GMT on 1 January, and turn it on again. On 1 January the loop could finish.',
       ],
       task: 'Fix yearFromDays so it finishes on the last day of a leap year. Warning: the buggy code runs forever. The test runner stops it after 2 seconds.',
-      hint: 'Look at the inner if. When days is exactly 366 in a leap year, nothing changes and the loop starts over. What should happen then?',
+      hints: [
+        'Pretend days is 366 and year is 2008. Step through the loop by hand.',
+        'Look at the inner if. When days is exactly 366 in a leap year, nothing changes and the loop starts over. What should happen then?',
+        'Add else { break; } to the inner if.',
+      ],
+      lesson: 'Every loop needs a guaranteed way out. Test the edges: the first day, the last day, and the last day of a leap year.',
       starter: `function isLeapYear(year) {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 }
@@ -431,6 +540,198 @@ function yearFromDays(days) {
     },
 
     {
+      id: 'goto-fail-2014',
+      year: 2014,
+      title: 'goto fail;',
+      place: 'Apple iOS and macOS',
+      mockNow: '2014-02-21T18:00:00Z',
+      file: 'ssl-verify.js',
+      exports: ['verifyServerKeyExchange'],
+      history: [
+        'In February 2014 Apple shipped an urgent update for iOS and macOS. The bug was one duplicated line in the code that checks a server\'s TLS signature.',
+        'The C code used "goto fail;" to jump to the error handling. A second, identical "goto fail;" line made the jump happen every time, right after the hash check, and skipped the signature check completely.',
+        'At that point the error variable still said "no error". So any signature was accepted, and someone on the same Wi-Fi could pretend to be your bank\'s HTTPS server.',
+        'JavaScript has no goto, so this level uses a labelled block: "break fail;" jumps to the end of it.',
+      ],
+      task: 'Make verifyServerKeyExchange reject a bad signature. A good hash and a good signature must still give 0 (no error).',
+      hints: [
+        'Read the code line by line, the way the computer does. Which lines can ever run?',
+        'The indentation is lying. An if without braces only controls the next single statement.',
+        'Delete the duplicated "break fail;" line. (Bonus: always use braces with if.)',
+      ],
+      lesson: 'Always use braces with if, let the compiler warn about unreachable code, and test the failure path, not just the success path. One test with a bad signature would have caught this.',
+      starter: `const OK = 0;
+const BAD_HASH = -9806;
+const BAD_SIGNATURE = -9809;
+
+function checkHash(hashOk) {
+  return hashOk ? OK : BAD_HASH;
+}
+
+function checkSignature(signatureOk) {
+  return signatureOk ? OK : BAD_SIGNATURE;
+}
+
+// Returns OK (0) if the server proved who it is, otherwise an error code.
+function verifyServerKeyExchange(hashOk, signatureOk) {
+  let err = OK;
+  fail: {
+    if ((err = checkHash(hashOk)) !== OK)
+      break fail;
+      break fail;
+    if ((err = checkSignature(signatureOk)) !== OK)
+      break fail;
+  }
+  return err;
+}
+`,
+      tests: [
+        {
+          name: 'a genuine server is accepted',
+          fn: function (lib, assert) {
+            assert.equal(lib.verifyServerKeyExchange(true, true), 0);
+          },
+        },
+        {
+          name: 'a bad hash is rejected',
+          fn: function (lib, assert) {
+            assert.equal(lib.verifyServerKeyExchange(false, true), -9806);
+          },
+        },
+        {
+          name: 'a forged signature is rejected',
+          fn: function (lib, assert) {
+            assert.equal(lib.verifyServerKeyExchange(true, false), -9809);
+          },
+        },
+      ],
+    },
+
+    {
+      id: 'heartbleed-2014',
+      year: 2014,
+      title: 'Heartbleed',
+      place: 'OpenSSL, on a large part of the web',
+      mockNow: '2014-04-07T12:00:00Z',
+      file: 'heartbeat.js',
+      exports: ['heartbeatResponse'],
+      history: [
+        'On 7 April 2014 a bug in OpenSSL, the encryption library behind a large share of HTTPS websites, was made public. It had been there for about two years.',
+        'TLS has a "heartbeat": the client sends a few bytes plus their length, and the server sends the same bytes back to show it is still alive.',
+        'OpenSSL trusted the length the client claimed. Say "here are 4 bytes, but send me 64,000", and the server copied 64,000 bytes from its memory, including passwords, cookies and sometimes private keys.',
+        'Everything here is simulated: the "memory" is a small array in your browser with fake secrets in it.',
+      ],
+      task: 'Make heartbeatResponse check the claimed length against the payload that really arrived. If the claim is too big, send nothing back (return null).',
+      hints: [
+        'The function gets both numbers: actualLength (what arrived) and claimedLength (what the client says).',
+        'Which of the two should decide how many bytes are copied? Can you trust the other one?',
+        'Add a check at the top: if claimedLength is bigger than actualLength, return null. RFC 6520 says such requests must be silently discarded.',
+      ],
+      lesson: 'Never trust a length or size that comes from outside. Check it against what you actually received. Memory-safe languages and bounds-checked copies make this class of bug much rarer.',
+      starter: `// memory: the server's memory (a Uint8Array).
+// The request payload starts at "offset" and is "actualLength" bytes long.
+// The client claims the payload is "claimedLength" bytes long.
+// Returns the bytes to echo back, or null to send nothing.
+function heartbeatResponse(memory, offset, actualLength, claimedLength) {
+  return memory.slice(offset, offset + claimedLength);
+}
+`,
+      tests: [
+        {
+          name: 'an honest heartbeat is echoed',
+          fn: function (lib, assert) {
+            const memory = new Uint8Array(64);
+            memory.set([66, 73, 82, 68], 10); // "BIRD"
+            const reply = lib.heartbeatResponse(memory, 10, 4, 4);
+            assert.deepEqual(Array.from(reply), [66, 73, 82, 68]);
+          },
+        },
+        {
+          name: 'a shorter claim is also fine',
+          fn: function (lib, assert) {
+            const memory = new Uint8Array(64);
+            memory.set([72, 65, 84], 5); // "HAT"
+            assert.deepEqual(Array.from(lib.heartbeatResponse(memory, 5, 3, 2)), [72, 65]);
+          },
+        },
+        {
+          name: 'a lying heartbeat gets no reply and leaks no secret',
+          fn: function (lib, assert) {
+            const memory = new Uint8Array(256);
+            memory.set([72, 65, 84], 0); // "HAT", the real payload
+            const secret = 'password=hunter2';
+            for (let i = 0; i < secret.length; i++) memory[3 + i] = secret.charCodeAt(i);
+            const reply = lib.heartbeatResponse(memory, 0, 3, 200);
+            assert.equal(reply, null, 'reply to "HAT" claimed as 200 bytes');
+          },
+        },
+      ],
+    },
+
+    {
+      id: 'gangnam-2014',
+      year: 2014,
+      title: 'Two billion views',
+      place: 'YouTube',
+      mockNow: '2014-12-01T12:00:00Z',
+      file: 'view-counter.js',
+      exports: ['ViewCounter'],
+      history: [
+        'In 2014 "Gangnam Style" by PSY was the first video to come close to 2,147,483,647 views on YouTube.',
+        'That number is the largest signed 32-bit integer, and YouTube\'s view counter was a signed 32-bit integer. Nobody had expected a single video to be watched that often.',
+        'YouTube engineers noticed in time and switched the counter to 64 bits before the limit was reached, then joked about it on social media. A good example of a bug that never happened because someone looked ahead.',
+      ],
+      task: 'You are the YouTube engineer. Make ViewCounter count far past 2,147,483,647 views.',
+      hints: [
+        'The limit comes from the storage, not from the add.',
+        'Int32Array holds 32 bits. Is there a 64-bit typed array?',
+        'Use a plain number (safe up to 9 quadrillion), or BigInt64Array with BigInt values. views() must still return a normal number.',
+      ],
+      lesson: 'Ask "what is the biggest this could ever get?" for every counter and ID, and pick a type with lots of room. 64 bits is cheap today.',
+      starter: `class ViewCounter {
+  constructor(start = 0) {
+    this.count = new Int32Array([start]);
+  }
+
+  addViews(n = 1) {
+    this.count[0] += n;
+  }
+
+  views() {
+    return this.count[0];
+  }
+}
+`,
+      tests: [
+        {
+          name: 'counting works for a normal video',
+          fn: function (lib, assert) {
+            const c = new lib.ViewCounter();
+            c.addViews(3);
+            c.addViews();
+            assert.equal(c.views(), 4);
+          },
+        },
+        {
+          name: 'view 2,147,483,648 counts',
+          fn: function (lib, assert) {
+            const c = new lib.ViewCounter(2147483647);
+            c.addViews();
+            assert.equal(c.views(), 2147483648);
+          },
+        },
+        {
+          name: 'Gangnam Style today: over 5 billion',
+          fn: function (lib, assert) {
+            const c = new lib.ViewCounter(2000000000);
+            for (let i = 0; i < 6; i++) c.addViews(600000000);
+            assert.equal(c.views(), 5600000000);
+          },
+        },
+      ],
+    },
+
+    {
       id: 'boeing-787-2015',
       year: 2015,
       title: '248 days',
@@ -445,7 +746,12 @@ function yearFromDays(days) {
         'Counters in hardware have a fixed size and will wrap around eventually. The trick is to make time differences work across the wrap.',
       ],
       task: 'The 32-bit register is hardware and cannot change. Fix elapsed so the difference between two counter readings is correct even when the counter has wrapped around in between.',
-      hint: 'Do the subtraction in 32-bit arithmetic too. In JavaScript, (a - b) | 0 wraps the result back into a signed 32-bit number.',
+      hints: [
+        'Why does elapsed give a huge negative number right after the wrap?',
+        'Do the subtraction in 32-bit arithmetic too. In JavaScript, (a - b) | 0 wraps the result back into a signed 32-bit number.',
+        'return (now - then) | 0;',
+      ],
+      lesson: 'Fixed-size counters always wrap eventually. Compute differences with wraparound arithmetic, test with counters that start near their limit, and make sure one counter cannot take down all redundant units at once.',
       starter: `// The generator control unit counts hundredths of a second
 // since power-up in a signed 32-bit hardware register.
 class Counter32 {
@@ -520,6 +826,218 @@ function partnerIsAlive(now, lastHeartbeat) {
     },
 
     {
+      id: 'leap-second-2017',
+      year: 2017,
+      title: '23:59:60',
+      place: 'Cloudflare DNS',
+      mockNow: '2016-12-31T23:59:59.900Z',
+      file: 'resolver.js',
+      exports: ['measureRtt', 'randomBelow', 'retryDelay'],
+      history: [
+        'Now and then a leap second is added to keep clocks in line with the Earth\'s rotation: the last minute of the day gets a 61st second, 23:59:60.',
+        'At midnight UTC on 1 January 2017, Cloudflare\'s DNS software measured how long upstream servers took to answer. It subtracted two wall-clock times, but during the leap second the clock stepped back, and the result was negative.',
+        'That negative number went into a random number function that only accepts positive numbers. It crashed, and a small share of DNS lookups failed until the fix was rolled out.',
+        'Here the system clock is simulated: the tests hand you the timestamps.',
+      ],
+      task: 'Make retryDelay survive a clock that jumps backwards. measureRtt must never return a negative time. Do not remove the safety check in randomBelow.',
+      hints: [
+        'Run the tests. Which function throws, and what value does it get?',
+        'A measured duration can never really be negative. What is the most sensible value when the clock says it is?',
+        'In measureRtt, return Math.max(0, endMs - startMs). The real long-term fix is a monotonic clock (performance.now() in JavaScript), which never jumps.',
+      ],
+      lesson: 'Use a monotonic clock to measure durations and the wall clock only to show the time of day. Wall clocks jump: leap seconds, NTP corrections, daylight saving, a user changing the time.',
+      starter: `// Round-trip time in milliseconds, from two wall-clock readings.
+function measureRtt(startMs, endMs) {
+  return endMs - startMs;
+}
+
+// Random whole number from 0 to n - 1. n must be positive.
+function randomBelow(n, random) {
+  if (!(n > 0)) {
+    throw new RangeError('randomBelow needs a positive number, got ' + n);
+  }
+  return Math.floor(random() * n);
+}
+
+// How long to wait before retrying: the RTT plus some random jitter.
+function retryDelay(startMs, endMs, random) {
+  const rtt = measureRtt(startMs, endMs);
+  return rtt + randomBelow(rtt + 1, random);
+}
+`,
+      tests: [
+        {
+          name: 'a normal lookup takes 30 ms',
+          fn: function (lib, assert) {
+            assert.equal(lib.measureRtt(1000, 1030), 30);
+          },
+        },
+        {
+          name: 'normal retry delay',
+          fn: function (lib, assert) {
+            assert.equal(lib.retryDelay(1000, 1030, function () { return 0.5; }), 45);
+          },
+        },
+        {
+          name: 'randomBelow still guards its input',
+          fn: function (lib, assert) {
+            let threw = false;
+            try { lib.randomBelow(-5, function () { return 0.5; }); } catch (e) { threw = true; }
+            assert.ok(threw, 'randomBelow(-5) should still throw');
+          },
+        },
+        {
+          name: 'the leap second does not crash the resolver',
+          fn: function (lib, assert) {
+            const start = Date.UTC(2016, 11, 31, 23, 59, 59, 900);
+            const end = start - 1000 + 30; // the clock stepped back one second
+            assert.ok(lib.measureRtt(start, end) >= 0, 'measureRtt gave ' + lib.measureRtt(start, end));
+            assert.equal(lib.retryDelay(start, end, function () { return 0.5; }), 0);
+          },
+        },
+      ],
+    },
+
+    {
+      id: 'gps-2019',
+      year: 2019,
+      title: 'Back to 1999',
+      place: 'GPS receivers',
+      mockNow: '2019-04-07T12:00:00Z',
+      file: 'gps-week.js',
+      exports: ['fullWeek', 'weekStart'],
+      history: [
+        'GPS satellites send the current week number, counted from 6 January 1980. But only 10 bits of it: the number goes from 0 to 1023 and then starts again at 0, about every 19.6 years.',
+        'The first rollover was in August 1999. The second was on 6 April 2019. Receivers have to work out which 1024-week "era" they are in.',
+        'Some older receivers simply assumed a fixed era. In April 2019 they jumped back to 1999, and a number of devices and systems needed firmware updates.',
+        'A common fix: the firmware knows the week it was built in, and the right date is the first matching week on or after that.',
+      ],
+      task: 'Fix fullWeek: given the 10-bit week from the satellite and the full week the firmware was built in, return the first full week number on or after the build week that matches.',
+      hints: [
+        'Every full week w is broadcast as w % 1024.',
+        'Start from the 1024-week era of the build week: Math.floor(buildWeek / 1024) * 1024 + week10.',
+        'If that is still before buildWeek, add one more 1024.',
+      ],
+      lesson: 'Every counter with a fixed number of bits rolls over. When you design a protocol, give the counter more bits than you think you need, and document what receivers must do at rollover.',
+      starter: `// The satellite sends only the low 10 bits of the GPS week (0..1023).
+// This firmware was written in 2005 and assumes the second era.
+function fullWeek(week10, buildWeek) {
+  return week10 + 1024;
+}
+
+// First day (UTC) of a full GPS week, as "YYYY-MM-DD".
+function weekStart(week) {
+  const gpsEpoch = Date.UTC(1980, 0, 6);
+  return new Date(gpsEpoch + week * 7 * 86400000).toISOString().slice(0, 10);
+}
+`,
+      tests: [
+        {
+          name: 'in 2010 the receiver is right',
+          fn: function (lib, assert) {
+            assert.equal(lib.fullWeek(500, 1300), 1524);
+            assert.equal(lib.weekStart(1524), '2009-03-22');
+          },
+        },
+        {
+          name: 'the build week itself',
+          fn: function (lib, assert) {
+            assert.equal(lib.fullWeek(1300 % 1024, 1300), 1300);
+          },
+        },
+        {
+          name: '7 April 2019 is not 1999',
+          fn: function (lib, assert) {
+            const w = lib.fullWeek(0, 1300);
+            assert.equal(lib.weekStart(w), '2019-04-07');
+          },
+        },
+        {
+          name: 'a receiver built in 2020 also works',
+          fn: function (lib, assert) {
+            assert.equal(lib.fullWeek(100, 2090), 2148);
+            assert.equal(lib.fullWeek(41, 2090), 3113);
+          },
+        },
+      ],
+    },
+
+    {
+      id: 'float-money-2026',
+      year: 2026,
+      title: '0.30000000000000004',
+      place: 'Every shop, every day',
+      mockNow: '2026-12-20T12:00:00Z',
+      file: 'checkout.js',
+      exports: ['cartTotal', 'splitEvenly'],
+      history: [
+        'This bug has no single famous date. It happens somewhere every day.',
+        'Computers store decimal numbers like 0.1 in binary floating point, the IEEE 754 standard from 1985. Just like 1/3 cannot be written exactly in decimal, 0.1 cannot be written exactly in binary. In JavaScript, 0.1 + 0.2 is 0.30000000000000004.',
+        'For science that is fine. For money it is not: totals are off by a cent, invoices do not add up, and splitting a bill loses or invents money.',
+        'Banks and shops count in whole cents (integers), or use special decimal types.',
+      ],
+      task: 'Fix cartTotal so totals are exact to the cent, and splitEvenly so the parts are whole cents and add up exactly to the total (10.00 for 3 people is 3.34 + 3.33 + 3.33).',
+      hints: [
+        'Turn every price into whole cents first: Math.round(price * 100).',
+        'Do all the adding and multiplying with cents (integers are exact), and divide by 100 only at the very end.',
+        'For splitEvenly: everyone gets Math.floor(cents / people) cents, and the remaining cents go one each to the first people.',
+      ],
+      lesson: 'Never store money in floating point. Use integer cents (or a decimal type), round once and on purpose, and make sure splits add back up to the total.',
+      starter: `// Prices are in euros, like 19.99.
+function cartTotal(items) {
+  let total = 0;
+  for (const item of items) {
+    total += item.price * item.qty;
+  }
+  return total;
+}
+
+// Split a total (in euros) between some people.
+function splitEvenly(total, people) {
+  const share = total / people;
+  return new Array(people).fill(share);
+}
+`,
+      tests: [
+        {
+          name: '0.10 + 0.20 is 0.30',
+          fn: function (lib, assert) {
+            assert.equal(lib.cartTotal([{ price: 0.1, qty: 1 }, { price: 0.2, qty: 1 }]), 0.3);
+          },
+        },
+        {
+          name: '3 x 19.99 + 0.70 is 60.67',
+          fn: function (lib, assert) {
+            assert.equal(lib.cartTotal([{ price: 19.99, qty: 3 }, { price: 0.7, qty: 1 }]), 60.67);
+          },
+        },
+        {
+          name: 'a big order of small items adds up',
+          fn: function (lib, assert) {
+            const items = [];
+            for (let i = 0; i < 1000; i++) items.push({ price: 0.01, qty: 7 });
+            assert.equal(lib.cartTotal(items), 70);
+          },
+        },
+        {
+          name: '10.00 split 3 ways',
+          fn: function (lib, assert) {
+            assert.deepEqual(lib.splitEvenly(10, 3), [3.34, 3.33, 3.33]);
+          },
+        },
+        {
+          name: 'splitting never loses a cent',
+          fn: function (lib, assert) {
+            const parts = lib.splitEvenly(100, 7);
+            const cents = parts.reduce(function (s, p) { return s + Math.round(p * 100); }, 0);
+            assert.equal(cents, 10000, 'sum of parts in cents');
+            parts.forEach(function (p) { assert.ok(Math.abs(p * 100 - Math.round(p * 100)) < 1e-6, p + ' is not whole cents'); });
+          },
+        },
+      ],
+    },
+
+    {
       id: 'epochalypse-2038',
       year: 2038,
       title: 'The Epochalypse',
@@ -535,7 +1053,12 @@ function partnerIsAlive(now, lastHeartbeat) {
         'This one has not happened yet. You can still fix it before it does.',
       ],
       task: 'Make SystemClock survive 19 January 2038. The clock must keep counting past 2,147,483,647 seconds, and dates before 1970 must still work.',
-      hint: 'Int32Array holds 32-bit numbers. Try a Float64Array (exact for whole seconds far beyond the year 275,000), a BigInt64Array, or a plain number property.',
+      hints: [
+        'Find where the seconds are stored. How many bits does that have?',
+        'Int32Array holds 32-bit numbers. Try a Float64Array (exact for whole seconds far beyond the year 275,000), a BigInt64Array, or a plain number property.',
+        'Change new Int32Array(1) to new Float64Array(1).',
+      ],
+      lesson: 'Use 64-bit time everywhere: in code, file formats, databases and network protocols. Check your own systems now, while there is still time.',
       starter: `// A tiny system clock that stores Unix time the way a
 // 32-bit C time_t does: one signed 32-bit integer.
 class SystemClock {
