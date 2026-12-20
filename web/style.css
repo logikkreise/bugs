@@ -15,6 +15,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -174,3 +175,63 @@ kbd { font: .75em var(--mono); opacity: .75; }
 .lesson { margin-top: 1.2rem; padding: .9rem 1rem; border-radius: .6rem; background: rgba(76, 195, 138, .1); border: 1px solid var(--pass); }
 .lesson h3 { margin: 0 0 .3rem; font-size: 1rem; color: var(--pass); }
 .lesson p { margin: 0; }
+
+.mode-row { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+.mode { font-size: .9rem; padding: .4rem .8rem; }
+.mode[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #1a1405; font-weight: 600; }
+.mode-note { color: var(--muted); font-size: .85rem; }
+
+.beginner { display: flex; flex-direction: column; gap: .7rem; }
+.b-instruction { margin: 0; font-weight: 600; }
+.code-lines {
+  margin: 0;
+  padding: .6rem 0;
+  list-style: none;
+  counter-reset: ln;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  max-height: 26rem;
+  overflow: auto;
+}
+.code-lines li { counter-increment: ln; display: flex; }
+.code-lines li::before {
+  content: counter(ln);
+  width: 2.6rem;
+  flex: none;
+  padding-right: .7rem;
+  text-align: right;
+  color: #5c6672;
+  font: 13px/1.7 var(--mono);
+}
+.code-lines button {
+  flex: 1;
+  margin: 0;
+  padding: 0 .6rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: 14px/1.7 var(--mono);
+  text-align: left;
+  white-space: pre;
+  min-height: 1.7em;
+}
+.code-lines button:hover:not(:disabled) { background: rgba(106, 169, 255, .12); }
+.code-lines button.miss { background: rgba(154, 163, 174, .12); }
+.code-lines button.bug { background: rgba(239, 107, 107, .18); box-shadow: inset 3px 0 0 var(--fail); }
+.code-lines button.reveal { box-shadow: inset 3px 0 0 var(--accent); background: rgba(242, 184, 75, .14); }
+.code-lines button:disabled { cursor: default; opacity: 1; }
+
+.choices { display: grid; gap: .5rem; }
+.choices p { margin: 0; color: var(--muted); font-size: .9rem; }
+.choice {
+  text-align: left;
+  font: 13px/1.5 var(--mono);
+  white-space: pre-wrap;
+  padding: .6rem .8rem;
+}
+.choice.tried-wrong { border-color: var(--fail); opacity: .7; }
+.feedback { margin: 0; min-height: 1.4em; }
+.feedback.good { color: var(--pass); }
+.feedback.bad { color: var(--fail); }

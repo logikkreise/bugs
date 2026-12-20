@@ -34,6 +34,8 @@
           <li><strong>Run the tests</strong> with the button or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. Red tests tell you what is still wrong.</li>
           <li>When every test is green, the <strong>next year unlocks</strong>.</li>
         </ol>
+        <h3>Can't code?</h3>
+        <p>Turn on <strong>Beginner mode</strong> above the code. You click the line you think is wrong, then choose one of three fixes. Every choice is tested and explained, the wrong ones too.</p>
         <h3>Stuck?</h3>
         <ul>
           <li><strong>Get a hint</strong> gives you up to three hints, each one more direct than the last.</li>
@@ -90,6 +92,16 @@
       <div class="editor-head">
         <span class="filename" id="level-file"></span>
         <span class="clock" id="level-clock" title="Time is simulated. Your code never sees the real clock."></span>
+      </div>
+      <div class="mode-row">
+        <button id="mode-toggle" type="button" class="mode" aria-pressed="false">Beginner mode: off</button>
+        <span class="mode-note" id="mode-note">No coding needed: find the buggy line and pick the right fix.</span>
+      </div>
+      <div id="beginner" class="beginner" hidden>
+        <p id="b-instruction" class="b-instruction"></p>
+        <ol id="b-lines" class="code-lines" aria-label="Code lines"></ol>
+        <div id="b-choices" class="choices" hidden></div>
+        <p id="b-feedback" class="feedback" aria-live="polite"></p>
       </div>
       <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor"></textarea>
       <div class="actions">

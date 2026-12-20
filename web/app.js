@@ -12,7 +12,7 @@
   function loadState() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
-      return { solved: raw.solved || {}, code: raw.code || {}, current: raw.current || LEVELS[0].id };
+      return { solved: raw.solved || {}, code: raw.code || {}, current: raw.current || LEVELS[0].id, beginner: !!raw.beginner };
     } catch (e) {
       return { solved: {}, code: {}, current: LEVELS[0].id };
     }
@@ -90,6 +90,8 @@
     showPendingTests(level);
     $('compile-error').hidden = true;
     $('next').hidden = !state.solved[id];
+    resetBeginner();
+    applyMode();
     renderTimeline();
   }
 
@@ -120,6 +122,126 @@
     $('help-toggle').textContent = open ? 'Close help' : 'How to play';
   }
 
+  // ---------- beginner mode ----------
+  const SB = window.SandboxLib;
+  let b = { step: -2, found: false, misses: 0, tried: {} };
+
+  function resetBeginner() {
+    b = { step: -2, found: false, misses: 0, tried: {} };
+    setFeedback('', '');
+  }
+
+  function setFeedback(text, kind) {
+    const f = $('b-feedback');
+    f.textContent = text;
+    f.className = 'feedback' + (kind ? ' ' + kind : '');
+  }
+
+  function setCode(code) {
+    $('code').value = code;
+    state.code[state.current] = code;
+    saveState();
+  }
+
+  function applyMode() {
+    const on = !!state.beginner;
+    $('mode-toggle').setAttribute('aria-pressed', String(on));
+    $('mode-toggle').textContent = 'Beginner mode: ' + (on ? 'on' : 'off');
+    $('mode-note').textContent = on
+      ? 'Prefer to type the fix yourself? Switch it off.'
+      : 'No coding needed: find the buggy line and pick the right fix.';
+    $('beginner').hidden = !on;
+    $('code').hidden = on;
+    $('run').hidden = on;
+    if (on) renderBeginner();
+  }
+
+  function renderBeginner() {
+    const level = current();
+    const code = $('code').value;
+    const step = SB.currentFixIndex(code, level.beginner);
+    if (step !== b.step) {
+      b.step = step;
+      b.found = false;
+      b.misses = 0;
+      b.tried = {};
+    }
+    const fix = step >= 0 ? level.beginner[step] : null;
+    const bugAt = fix ? SB.findFixLine(code, fix) : -1;
+
+    const ol = $('b-lines');
+    ol.textContent = '';
+    code.split('\n').forEach(function (text, i) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = text;
+      btn.disabled = !fix || b.found || !!running;
+      if (fix && i === bugAt && b.found) btn.classList.add('bug');
+      else if (fix && i === bugAt && b.misses >= 2) btn.classList.add('reveal');
+      btn.addEventListener('click', function () { clickLine(i, bugAt, btn); });
+      li.append(btn);
+      ol.append(li);
+    });
+
+    const steps = level.beginner.length;
+    const prefix = steps > 1 && fix ? 'Step ' + (step + 1) + ' of ' + steps + ': ' : '';
+    if (!fix) {
+      $('b-instruction').textContent = state.solved[level.id]
+        ? 'Fixed! Every test is green.'
+        : 'This code has changed too much for beginner mode to follow. Press "Reset code" to start again.';
+    } else if (!b.found) {
+      $('b-instruction').textContent = prefix + 'Click the line you think contains the bug.';
+    } else {
+      $('b-instruction').textContent = prefix + 'Which change fixes it? Each choice is tested.';
+    }
+    renderChoices(fix);
+  }
+
+  function clickLine(i, bugAt) {
+    if (i === bugAt) {
+      b.found = true;
+      setFeedback('Yes, that is the line. Now pick the fix.', 'good');
+    } else {
+      b.misses += 1;
+      setFeedback(b.misses >= 2 ? 'That line is fine. The buggy line is now highlighted in yellow.' : 'That line is fine. Look again, or open a hint.', 'bad');
+    }
+    renderBeginner();
+  }
+
+  function renderChoices(fix) {
+    const box = $('b-choices');
+    box.textContent = '';
+    box.hidden = !fix || !b.found;
+    if (box.hidden) return;
+    fix.choices.forEach(function (choice, n) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'choice' + (b.tried[n] ? ' tried-wrong' : '');
+      btn.textContent = choice.code === '' ? '(delete this line)' : choice.code;
+      btn.disabled = !!running;
+      btn.addEventListener('click', function () { tryChoice(fix, choice, n); });
+      box.append(btn);
+    });
+  }
+
+  function tryChoice(fix, choice, n) {
+    const before = $('code').value;
+    setCode(SB.applyFix(before, fix, choice.code));
+    setFeedback('Running the tests…', '');
+    runTests(function () {
+      if (choice.correct) {
+        setFeedback('✓ ' + choice.why, 'good');
+      } else {
+        b.tried[n] = true;
+        setCode(before);
+        setFeedback('✗ ' + choice.why + ' The red tests show what goes wrong. Try another fix.', 'bad');
+      }
+      renderBeginner();
+    });
+    document.querySelectorAll('#beginner button').forEach(function (btn) { btn.disabled = true; });
+  }
+
   function showPendingTests(level) {
     const ol = $('results');
     ol.textContent = '';
@@ -148,7 +270,7 @@
   // ---------- running tests in a Web Worker ----------
   let running = null;
 
-  function runTests() {
+  function runTests(onDone) {
     if (running) return;
     const level = current();
     const code = $('code').value;
@@ -171,6 +293,7 @@
       $('run').disabled = false;
       const allPassed = results.length === level.tests.length && results.every(Boolean);
       if (allPassed) markSolved(level);
+      if (typeof onDone === 'function') onDone(allPassed);
     }
 
     function armTimer() {
@@ -246,7 +369,7 @@
   $('code').addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
-      runTests();
+      if (!state.beginner) runTests();
     } else if (e.key === 'Tab' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       const t = e.target;
@@ -259,7 +382,13 @@
     saveState();
   });
 
-  $('run').addEventListener('click', runTests);
+  $('run').addEventListener('click', function () { runTests(); });
+  $('mode-toggle').addEventListener('click', function () {
+    state.beginner = !state.beginner;
+    saveState();
+    resetBeginner();
+    applyMode();
+  });
   $('hint-btn').addEventListener('click', function () {
     hintsShown += 1;
     renderHints(current());
@@ -274,6 +403,8 @@
     saveState();
     showPendingTests(level);
     $('compile-error').hidden = true;
+    resetBeginner();
+    if (state.beginner) renderBeginner();
   });
   $('next').addEventListener('click', goNext);
   $('replay').addEventListener('click', function () { openLevel(LEVELS[0].id); });

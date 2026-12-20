@@ -25,7 +25,7 @@ Time is always simulated: `new Date()` and `Date.now()` are frozen at a moment i
 | 2026 | Float money | 0.1 + 0.2 and splitting bills |
 | 2038 | The Epochalypse (finale) | 32-bit Unix time |
 
-Every level has three step-by-step hints, a "what engineers learned" note shown after the fix, and the page has a "How to play" panel with a JavaScript cheat sheet.
+Every level has a beginner mode (click the buggy line, then pick one of three explained fixes, no typing needed), three step-by-step hints, a "what engineers learned" note shown after the fix, and the page has a "How to play" panel with a JavaScript cheat sheet.
 
 ## What is in this folder
 
@@ -35,6 +35,7 @@ Every level has three step-by-step hints, a "what engineers learned" note shown 
 - `deploy/` nginx config and security headers. See `DEPLOY.md`.
 - `tools/` for maintainers, not deployed:
   - `verify.js` checks that every level's starter code fails and the reference solution passes
+  - `verify-beginner.js` checks beginner mode: the right choices fix each level, every wrong choice still fails
   - `build-repo.js <dir>` rebuilds the Git version from `web/levels.js`
   - `solutions.js` reference solutions (kept out of this public repo; verify.js needs it)
 

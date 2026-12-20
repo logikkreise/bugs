@@ -77,7 +77,46 @@
     globalObj.Date = FakeDate;
   }
 
-  const api = { assert: assert, installFakeClock: installFakeClock, show: show };
+  /*
+   * Beginner mode: find the buggy line of a fix in some code, and replace it
+   * with a chosen line (or lines, or nothing), keeping the indentation.
+   */
+  function findFixLine(code, fix) {
+    const lines = code.split('\n');
+    let seen = 0;
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].trim() === fix.line) {
+        seen++;
+        if (seen === (fix.occurrence || 1)) return i;
+      }
+    }
+    return -1;
+  }
+
+  function applyFix(code, fix, replacement) {
+    const lines = code.split('\n');
+    const at = findFixLine(code, fix);
+    if (at < 0) return code;
+    const indent = lines[at].match(/^\s*/)[0];
+    const insert = replacement === '' ? [] : replacement.split('\n').map(function (l) { return indent + l; });
+    lines.splice.apply(lines, [at, 1].concat(insert));
+    return lines.join('\n');
+  }
+
+  // Index of the first fix whose buggy line is still in the code, or -1.
+  function currentFixIndex(code, fixes) {
+    for (let i = 0; i < fixes.length; i++) if (findFixLine(code, fixes[i]) >= 0) return i;
+    return -1;
+  }
+
+  const api = {
+    assert: assert,
+    installFakeClock: installFakeClock,
+    show: show,
+    findFixLine: findFixLine,
+    applyFix: applyFix,
+    currentFixIndex: currentFixIndex,
+  };
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
