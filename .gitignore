@@ -1,0 +1,4 @@
+dist/
+tools/solutions.js
+node_modules/
+.DS_Store
