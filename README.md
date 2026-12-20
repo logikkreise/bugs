@@ -11,15 +11,18 @@ Time is always simulated: `new Date()` and `Date.now()` are frozen at a moment i
 | 1982 | Vancouver Stock Exchange index | truncation instead of rounding |
 | 1983 | Lotus 1-2-3 leap year | 1900 is not a leap year |
 | 1991 | Patriot missile clock drift | 0.1 in binary, 24 bits |
+| 1996 | Ariane 5 flight 501 | float to 16-bit integer overflow |
+| 1999 | Mars Climate Orbiter | pound-force vs newton units |
 | 1999 | Y2K | two-digit years, windowing |
 | 2008 | Zune day 366 | endless loop on New Year's Eve |
+| 2015 | Boeing 787 248-day counter | 32-bit counter wraparound |
 | 2038 | The Epochalypse (finale) | 32-bit Unix time |
 
 ## What is in this folder
 
 - `web/` the browser version. Fully static: open it from any web server. Player code runs in a Web Worker in the visitor's browser.
 - `dist/` (not in git): packed files, built with the commands under "Adding a level".
-- `dist/bug-history-repo.bundle` (not in git) the Git version, ready to clone: `git clone bug-history-repo.bundle bug-history`. Branches `main` (all levels), `level-<year>` (step by step) and `solutions` (for teachers).
+- `dist/bug-history-repo.bundle` (not in git) the Git version, ready to clone: `git clone bug-history-repo.bundle bug-history`. Branches `main` (all levels), `level-<year>-<name>` (step by step) and `solutions` (for teachers).
 - `deploy/` nginx config and security headers. See `DEPLOY.md`.
 - `tools/` for maintainers, not deployed:
   - `verify.js` checks that every level's starter code fails and the reference solution passes

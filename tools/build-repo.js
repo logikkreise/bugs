@@ -4,7 +4,7 @@
 //   node tools/build-repo.js <output-dir>
 //
 // History: one commit per level (oldest year first), a branch per level
-// (level-1982, level-1983, ...) pointing at that commit, `main` with all
+// (level-1982-vancouver, level-1983-lotus, ...) pointing at that commit, `main` with all
 // levels, and a separate `solutions` branch for teachers.
 'use strict';
 const fs = require('fs');
@@ -43,6 +43,7 @@ const commit = (msg, date) => {
 };
 
 const pad = (n) => String(n).padStart(2, '0');
+const branchOf = (level) => `level-${level.year}-${level.id.replace(/-\d{4}$/, '')}`;
 const dirOf = (level, i) => `levels/${pad(i + 1)}-${level.year}-${level.id.replace(/-\d{4}$/, '')}`;
 
 function reindent(src, spaces) {
@@ -200,7 +201,7 @@ ${LEVELS.map((l, i) => `| ${i + 1} | ${l.year} | ${l.title} | [\`${dirOf(l, i)}\
 ## Branches
 
 - \`main\`: all levels, all broken.
-- \`level-<year>\` (for example \`level-1999\`): the history up to and including that level, for classes that go one step at a time.
+- \`level-<year>-<name>\` (for example \`level-1999-y2k\`): the history up to and including that level, for classes that go one step at a time.
 - \`solutions\`: reference fixes for teachers. Remove this branch before you publish the repo for students.
 
 ## Rules
@@ -223,7 +224,7 @@ LEVELS.forEach((level, i) => {
   write(`${dir}/tests.js`, testsFile(level));
   write(`${dir}/README.md`, levelReadme(level, i));
   commit(`Level ${i + 1}: ${level.year}, ${level.title}`, `2026-12-20T12:${pad(i + 1)}:00Z`);
-  git('branch', `level-${level.year}`);
+  git('branch', branchOf(level));
 });
 
 // ---------- solutions branch ----------

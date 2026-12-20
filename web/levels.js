@@ -168,6 +168,131 @@ function uptimeSeconds(ticks) {
     },
 
     {
+      id: 'ariane-1996',
+      year: 1996,
+      title: '37 seconds',
+      place: 'Kourou, French Guiana',
+      mockNow: '1996-06-04T12:34:30Z',
+      file: 'inertial-reference.js',
+      exports: ['toInt16', 'encodeHorizontalBias'],
+      history: [
+        'On 4 June 1996 the first Ariane 5 rocket lifted off. About 37 seconds later it veered off course, broke up and was destroyed. Nobody was hurt, but four science satellites were lost.',
+        'The inertial reference software had been reused from Ariane 4. One value, the horizontal bias, was converted from a 64-bit floating-point number to a 16-bit signed integer. On Ariane 4 it always fitted.',
+        'Ariane 5 was much faster, and the value grew past 32,767. The conversion failed, the inertial reference system shut down, and the backup unit failed the same way, because it ran the same code.',
+        'The engineers had protected some conversions against overflow, but not this one. The inquiry report noted that this calculation was not even needed after liftoff.',
+      ],
+      task: 'Make toInt16 safe: values that do not fit must be clamped to the nearest 16-bit limit (-32,768 or 32,767) instead of wrapping around to nonsense.',
+      hint: 'Int16Array silently wraps big numbers. Use Math.min and Math.max to keep the rounded value between -32768 and 32767 before you store it.',
+      starter: `// The inertial reference system sends the horizontal bias (BH)
+// to the flight computer as a 16-bit signed integer.
+// This code worked perfectly on Ariane 4.
+function toInt16(value) {
+  const register = new Int16Array(1);
+  register[0] = Math.round(value);
+  return register[0];
+}
+
+function encodeHorizontalBias(bh) {
+  return toInt16(bh);
+}
+`,
+      tests: [
+        {
+          name: 'Ariane 4 sized values are unchanged',
+          fn: function (lib, assert) {
+            assert.equal(lib.encodeHorizontalBias(1234.4), 1234, 'encodeHorizontalBias(1234.4)');
+            assert.equal(lib.encodeHorizontalBias(-20000), -20000, 'encodeHorizontalBias(-20000)');
+          },
+        },
+        {
+          name: 'the limits themselves still fit',
+          fn: function (lib, assert) {
+            assert.equal(lib.toInt16(32767), 32767, 'toInt16(32767)');
+            assert.equal(lib.toInt16(-32768), -32768, 'toInt16(-32768)');
+          },
+        },
+        {
+          name: 'a too-big value does not flip to negative',
+          fn: function (lib, assert) {
+            assert.equal(lib.toInt16(32768), 32767, 'toInt16(32768)');
+          },
+        },
+        {
+          name: 'Ariane 5 flight values are clamped',
+          fn: function (lib, assert) {
+            assert.equal(lib.encodeHorizontalBias(64000.7), 32767, 'encodeHorizontalBias(64000.7)');
+            assert.equal(lib.encodeHorizontalBias(-100000), -32768, 'encodeHorizontalBias(-100000)');
+          },
+        },
+      ],
+    },
+
+    {
+      id: 'mars-orbiter-1999',
+      year: 1999,
+      title: 'Pounds or newtons?',
+      place: 'Mars Climate Orbiter, NASA',
+      mockNow: '1999-09-23T09:00:00Z',
+      file: 'trajectory.js',
+      exports: ['burnImpulse', 'totalImpulseNewtonSeconds'],
+      history: [
+        'On 23 September 1999 the Mars Climate Orbiter fired its engine to enter orbit around Mars, passed behind the planet and was never heard from again.',
+        'For months, small thruster firings had been reported by ground software from the spacecraft builder in pound-force seconds. NASA\'s navigation software read those numbers as newton-seconds. One pound-force is about 4.45 newtons.',
+        'Every small error pushed the predicted path a little further off. The spacecraft arrived around 57 km above the surface instead of the planned altitude, far too low to survive.',
+        'The interface document said newton-seconds. Nobody checked that both sides actually used them.',
+      ],
+      task: 'The builder\'s burnImpulse must keep returning pound-force seconds (that is its interface). Fix totalImpulseNewtonSeconds so it converts each burn to newton-seconds at the boundary.',
+      hint: 'Multiply each burn by LBF_TO_N inside totalImpulseNewtonSeconds, not inside burnImpulse.',
+      starter: `// 1 pound-force = 4.4482216152605 newtons
+const LBF_TO_N = 4.4482216152605;
+
+// Spacecraft builder's ground software:
+// impulse of one thruster burn, in POUND-FORCE seconds.
+function burnImpulse(thrustLbf, seconds) {
+  return thrustLbf * seconds;
+}
+
+// Navigation software: total impulse of all burns,
+// in NEWTON-seconds.
+function totalImpulseNewtonSeconds(burns) {
+  let total = 0;
+  for (const burn of burns) {
+    total += burnImpulse(burn.thrustLbf, burn.seconds);
+  }
+  return total;
+}
+`,
+      tests: [
+        {
+          name: 'burnImpulse still reports pound-force seconds',
+          fn: function (lib, assert) {
+            assert.equal(lib.burnImpulse(10, 2), 20);
+          },
+        },
+        {
+          name: 'no burns, no impulse',
+          fn: function (lib, assert) {
+            assert.equal(lib.totalImpulseNewtonSeconds([]), 0);
+          },
+        },
+        {
+          name: '1 lbf for 1 s is 4.448 N·s',
+          fn: function (lib, assert) {
+            assert.near(lib.totalImpulseNewtonSeconds([{ thrustLbf: 1, seconds: 1 }]), 4.4482216152605, 1e-9);
+          },
+        },
+        {
+          name: 'months of small burns add up correctly',
+          fn: function (lib, assert) {
+            const burns = [];
+            for (let i = 0; i < 200; i++) burns.push({ thrustLbf: 0.2, seconds: 15 });
+            assert.near(lib.totalImpulseNewtonSeconds(burns), 2668.9329691563, 1e-6, 'total impulse in N·s');
+          },
+        },
+      ],
+    },
+
+    {
       id: 'y2k-1999',
       year: 1999,
       title: 'The millennium bug',
@@ -300,6 +425,95 @@ function yearFromDays(days) {
           fn: function (lib, assert) {
             const days = (Date.UTC(2009, 0, 1) - Date.UTC(1980, 0, 1)) / 86400000 + 1;
             assert.deepEqual(lib.yearFromDays(days), { year: 2009, dayOfYear: 1 });
+          },
+        },
+      ],
+    },
+
+    {
+      id: 'boeing-787-2015',
+      year: 2015,
+      title: '248 days',
+      place: 'Boeing 787 Dreamliner',
+      mockNow: '2015-04-30T12:00:00Z',
+      file: 'generator-control.js',
+      exports: ['Counter32', 'elapsed', 'partnerIsAlive'],
+      history: [
+        'In 2015 the US Federal Aviation Administration warned that a Boeing 787 left powered on for 248 days in a row could lose all its AC electrical power, possibly in flight.',
+        'A counter inside the generator control units overflowed after that time, and all four units went into a fail-safe mode at once. Engineers pointed out that 248 days is almost exactly 2³¹ hundredths of a second.',
+        'Until a software update arrived, airlines had to switch the planes completely off at regular intervals. No incident is known: planes are rarely powered for that long.',
+        'Counters in hardware have a fixed size and will wrap around eventually. The trick is to make time differences work across the wrap.',
+      ],
+      task: 'The 32-bit register is hardware and cannot change. Fix elapsed so the difference between two counter readings is correct even when the counter has wrapped around in between.',
+      hint: 'Do the subtraction in 32-bit arithmetic too. In JavaScript, (a - b) | 0 wraps the result back into a signed 32-bit number.',
+      starter: `// The generator control unit counts hundredths of a second
+// since power-up in a signed 32-bit hardware register.
+class Counter32 {
+  constructor(start = 0) {
+    this.register = new Int32Array([start]);
+  }
+  tick(hundredths = 1) {
+    this.register[0] += hundredths;
+  }
+  read() {
+    return this.register[0];
+  }
+}
+
+// Hundredths of a second between two counter readings.
+function elapsed(now, then) {
+  return now - then;
+}
+
+// The partner unit must send a heartbeat at least every 5 seconds.
+function partnerIsAlive(now, lastHeartbeat) {
+  const e = elapsed(now, lastHeartbeat);
+  return e >= 0 && e <= 500;
+}
+`,
+      tests: [
+        {
+          name: 'the register is still a 32-bit hardware register',
+          fn: function (lib, assert) {
+            const c = new lib.Counter32(2147483647);
+            c.tick();
+            assert.equal(c.read(), -2147483648, 'register after overflow');
+          },
+        },
+        {
+          name: 'elapsed works on day 1',
+          fn: function (lib, assert) {
+            assert.equal(lib.elapsed(1000, 400), 600);
+          },
+        },
+        {
+          name: 'elapsed works across the wrap',
+          fn: function (lib, assert) {
+            const c = new lib.Counter32(2147483600);
+            const then = c.read();
+            c.tick(150);
+            assert.equal(lib.elapsed(c.read(), then), 150);
+          },
+        },
+        {
+          name: 'day 248: heartbeats every second keep the partner alive',
+          fn: function (lib, assert) {
+            const c = new lib.Counter32(2147483647 - 1000);
+            let last = c.read();
+            for (let second = 0; second < 30; second++) {
+              c.tick(100);
+              assert.ok(lib.partnerIsAlive(c.read(), last), 'partner declared dead after ' + (second + 1) + ' s near the overflow');
+              last = c.read();
+            }
+          },
+        },
+        {
+          name: 'a silent partner is still detected',
+          fn: function (lib, assert) {
+            const c = new lib.Counter32(2147483647 - 200);
+            const last = c.read();
+            c.tick(800);
+            assert.equal(lib.partnerIsAlive(c.read(), last), false);
           },
         },
       ],

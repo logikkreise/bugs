@@ -74,7 +74,7 @@ Use SSH keys rather than passwords for logins.
 The server pulls from https://github.com/logikkreise/bugs as the `bugdeploy` user (no sudo, read-only deploy key) and copies `web/` into the web root:
 
 ```sh
-sudo -iu bugdeploy ~/deploy.sh
+sudo -iu bugdeploy /home/bugdeploy/deploy.sh
 ```
 
 `~/deploy.sh`:
